@@ -15,7 +15,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake build-essential libclang-dev golang-go nasm
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
@@ -44,7 +44,7 @@ jobs:
           name: wreq-wheel
           path: dist
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
