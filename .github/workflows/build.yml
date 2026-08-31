@@ -1,0 +1,70 @@
+name: Build wreq wheel with ML-DSA
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential libclang-dev golang-go nasm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install maturin
+        run: pip install maturin
+
+      - name: Build wheel
+        run: maturin build --release --out dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wreq-wheel
+          path: dist/*.whl
+
+  verify:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wreq-wheel
+          path: dist
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install and verify
+        run: |
+          pip install dist/*.whl
+          python -c "
+          from wreq.emulation import Emulation
+          import wreq.blocking as wb
+          import json
+
+          assert hasattr(Emulation, 'Chrome150'), 'Chrome150 missing'
+          assert hasattr(Emulation, 'Chrome151'), 'Chrome151 missing'
+          assert hasattr(Emulation, 'Chrome152'), 'Chrome152 missing'
+          print('Chrome 150/151/152 presets: OK')
+
+          client = wb.Client(emulation=Emulation.Chrome151)
+          resp = client.get('https://tls.peet.ws/api/clean')
+          data = json.loads(resp.text())
+          ja4 = data.get('ja4', '')
+          print(f'Chrome 151 JA4: {ja4}')
+
+          expected = 't13d1516h2_8daaf6152771_806a8c22fdea'
+          print(f'Expected: {expected}')
+          print(f'Match: {ja4 == expected}')
+          "
